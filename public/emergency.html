@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceRide - Emergency with IoT</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background: linear-gradient(135deg, #000000 0%, #330000 100%);
+        color: #ff0000;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    .container {
+        width: 90%;
+        max-width: 500px;
+        margin: 20px auto;
+        background: rgba(0,0,0,0.9);
+        border-radius: 30px;
+        padding: 40px 30px;
+        border: 2px solid #ff0000;
+        box-shadow: 0 0 30px rgba(255,0,0,0.3);
+    }
+    h1 { text-align: center; font-size: 36px; margin-bottom: 20px; color: #ff0000; }
+    .emergency-card {
+        background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+        border-radius: 80px;
+        padding: 25px;
+        margin-bottom: 30px;
+        text-align: center;
+        animation: pulse-red 1s ease-in-out infinite;
+    }
+    @keyframes pulse-red {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 10px #ff0000; }
+        50% { transform: scale(1.02); box-shadow: 0 0 40px #ff0000; }
+    }
+    .sos-icon { font-size: 80px; display: inline-block; animation: shake 0.5s infinite; }
+    @keyframes shake {
+        0%, 100% { transform: rotate(0deg); }
+        25% { transform: rotate(10deg); }
+        75% { transform: rotate(-10deg); }
+    }
+    .status-text { font-size: 28px; font-weight: bold; margin-top: 15px; color: white; }
+    .location-box {
+        background: #1a1a1a;
+        padding: 20px;
+        border-radius: 15px;
+        margin: 20px 0;
+        text-align: center;
+        border-left: 4px solid #ff0000;
+    }
+    .location-label { font-size: 12px; color: #888; }
+    .location-value { font-size: 18px; font-weight: bold; color: #ffcc00; font-family: monospace; margin-top: 10px; }
+    .contact-btn {
+        background: #ff4444;
+        color: white;
+        border: none;
+        padding: 15px;
+        border-radius: 50px;
+        font-size: 20px;
+        font-weight: bold;
+        width: 100%;
+        margin: 10px 0;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    .contact-btn:hover { transform: scale(1.02); background: #ff6666; }
+    .iot-status {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-family: monospace;
+        cursor: pointer;
+        z-index: 9999;
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="emergency-card">
+        <div class="sos-icon">🚨</div>
+        <div class="status-text" id="statusText">EMERGENCY MODE</div>
+    </div>
+    <div class="location-box" id="locationBox">
+        <div class="location-label">📍 CURRENT LOCATION (GPS)</div>
+        <div class="location-value" id="gpsLocation">Waiting for GPS...</div>
+    </div>
+    <button class="contact-btn" onclick="callEmergency('Mom')">📞 Call Mom</button>
+    <button class="contact-btn" onclick="callEmergency('Dad')">📞 Call Dad</button>
+    <button class="contact-btn" onclick="callEmergency('Police')">👮 Call Police (100)</button>
+    <div class="sr-only" id="srMessage" aria-live="polite"></div>
+</div>
+<script src="/js/voice-emergency-helper.js"></script>
+<script>
+// ==================== IoT CONFIGURATION ====================
+const IOT_SERVER = 'http://localhost:3000';
+const DEVICE_ID = 'nodemcu_001';
+let currentLocation = { lat: 28.6139, lng: 77.2090 };
+let iotConnected = false;
+async function checkIoTStatus() {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/device/${DEVICE_ID}`);
+        const data = await response.json();
+        iotConnected = data.connected;
+        if (data.gps) currentLocation = data.gps;
+        document.getElementById('gpsLocation').innerHTML = 
+            `Lat: ${currentLocation.lat.toFixed(6)}<br>Lng: ${currentLocation.lng.toFixed(6)}<br>
+            <a href="https://maps.google.com/?q=${currentLocation.lat},${currentLocation.lng}" target="_blank" style="color:#ffcc00;">📍 Open in Google Maps</a>`;
+        let statusDiv = document.getElementById('iot-status');
+        if (!statusDiv) {
+            statusDiv = document.createElement('div');
+            statusDiv.id = 'iot-status';
+            document.body.appendChild(statusDiv);
+        }
+        statusDiv.className = 'iot-status';
+        statusDiv.style.background = iotConnected ? '#00C851' : '#ffcc00';
+        statusDiv.style.color = iotConnected ? 'white' : 'black';
+        statusDiv.innerHTML = iotConnected ? '🟢 IoT Hardware Active' : '🟡 Simulation Mode';
+        statusDiv.onclick = () => window.open('/simulator', '_blank');
+        return data;
+    } catch (error) {
+        iotConnected = false;
+        var statusDiv = document.getElementById('iot-status');
+        if (!statusDiv) {
+            statusDiv = document.createElement('div');
+            statusDiv.id = 'iot-status';
+            document.body.appendChild(statusDiv);
+        }
+        statusDiv.className = 'iot-status';
+        statusDiv.style.background = '#ffcc00';
+        statusDiv.style.color = 'black';
+        statusDiv.textContent = '🟡 Simulation Mode';
+        statusDiv.onclick = function () { window.open('/simulator', '_blank'); };
+        document.getElementById('gpsLocation').innerHTML = 'Lat: ' + currentLocation.lat.toFixed(6) + '<br>Lng: ' + currentLocation.lng.toFixed(6);
+        return null;
+    }
+}
+async function triggerIoT_SOS(emergencyType) {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/sos`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                deviceId: DEVICE_ID,
+                emergencyType: emergencyType,
+                userId: localStorage.getItem('username') || 'user',
+                location: currentLocation
+            })
+        });
+        const data = await response.json();
+        console.log("IoT SOS triggered:", data);
+        return data.success;
+    } catch (error) {
+        console.error("IoT SOS failed:", error);
+        return false;
+    }
+}
+
+let recognition = null;
+let voiceListening = false;
+let voiceCooldown = false;
+
+async function callEmergency(contact) {
+    voiceCooldown = true;
+    if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+    }
+    updateScreenReader('Calling ' + contact);
+    document.getElementById('statusText').innerHTML = '📞 Calling ' + contact + '...';
+    var iotTriggered = await triggerIoT_SOS(contact);
+    if (iotTriggered) {
+        speak(contact + ' has been notified. IoT SOS sent with your location.');
+    } else {
+        speak('SOS logged. Notifying ' + contact + '.');
+    }
+    setTimeout(function () {
+        document.getElementById('statusText').innerHTML = '🚨 EMERGENCY MODE';
+        speak('If the emergency continues, use the buttons or call emergency services directly.', function () {
+            voiceCooldown = false;
+            startEmergencyListening();
+        });
+    }, 3500);
+}
+
+function initVoiceEmergency() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+        speak('Voice recognition is not supported in this browser. Use the buttons to call for help.');
+        return;
+    }
+    recognition = new SR();
+    recognition.lang = 'en-IN';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onstart = function () {
+        voiceListening = true;
+    };
+    recognition.onend = function () {
+        voiceListening = false;
+        setTimeout(function () {
+            if (!voiceCooldown) startEmergencyListening();
+        }, 400);
+    };
+    recognition.onerror = function (e) {
+        voiceListening = false;
+        if (e.error === 'not-allowed') {
+            speak('Microphone access denied. Allow the microphone or use the on-screen buttons.');
+            return;
+        }
+        setTimeout(function () {
+            if (!voiceCooldown) startEmergencyListening();
+        }, 600);
+    };
+    recognition.onresult = function (event) {
+        var spoken = '';
+        for (var i = event.resultIndex; i < event.results.length; i++) {
+            spoken += event.results[i][0].transcript;
+        }
+        spoken = spoken.toLowerCase().trim();
+        console.log('Emergency voice:', spoken);
+        updateScreenReader('Heard: ' + spoken);
+
+        if (/\bmom\b|\bmother\b|\bmummy\b/.test(spoken)) {
+            voiceCooldown = true;
+            try { recognition.stop(); } catch (err) {}
+            callEmergency('Mom');
+            return;
+        }
+        if (/\bdad\b|\bfather\b|\bpapa\b/.test(spoken)) {
+            voiceCooldown = true;
+            try { recognition.stop(); } catch (err) {}
+            callEmergency('Dad');
+            return;
+        }
+        if (/\bpolice\b|\b100\b|\bcops\b/.test(spoken)) {
+            voiceCooldown = true;
+            try { recognition.stop(); } catch (err) {}
+            callEmergency('Police');
+            return;
+        }
+        if (/\bhelp\b/.test(spoken)) {
+            speak('Say Mom, Dad, or Police to place a call. You can also tap the red buttons below.');
+            return;
+        }
+        if (/\bsos\b|\bemergency\b|\bdanger\b|\bdistress\b/.test(spoken)) {
+            speak('You are on the emergency screen. Say Mom, Dad, or Police to call someone, or use the buttons.');
+            return;
+        }
+    };
+
+    startEmergencyListening();
+}
+
+function startEmergencyListening() {
+    if (!recognition || voiceCooldown) return;
+    try {
+        recognition.start();
+    } catch (e) {
+        setTimeout(function () {
+            if (!voiceCooldown) startEmergencyListening();
+        }, 500);
+    }
+}
+function speak(text, callback) {
+    if (!window.speechSynthesis) {
+        if (callback) callback();
+        return;
+    }
+    window.speechSynthesis.cancel();
+    var speech = new SpeechSynthesisUtterance(text);
+    speech.lang = 'en-IN';
+    speech.rate = 0.9;
+    speech.onend = function () {
+        if (callback) callback();
+    };
+    speech.onerror = function () {
+        if (callback) callback();
+    };
+    window.speechSynthesis.speak(speech);
+}
+function updateScreenReader(msg) {
+    document.getElementById('srMessage').innerHTML = msg;
+}
+window.onload = function() {
+    checkIoTStatus();
+    setInterval(checkIoTStatus, 5000);
+    speak('Emergency mode. Say Mom, Dad, or Police to call. Say help for instructions.', function () {
+        initVoiceEmergency();
+    });
+};
+window.onbeforeunload = function() {
+    voiceCooldown = true;
+    if (recognition) {
+        try { recognition.abort(); } catch (e) {}
+    }
+    window.speechSynthesis.cancel();
+};
+</script>
+</body>
+</html>

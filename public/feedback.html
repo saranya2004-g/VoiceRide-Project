@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceRide - Feedback with IoT</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+        color: #ffcc00;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    .container {
+        width: 90%;
+        max-width: 550px;
+        margin: 20px auto;
+        background: rgba(0,0,0,0.85);
+        border-radius: 30px;
+        padding: 40px 30px;
+        border: 2px solid rgba(255,204,0,0.3);
+        box-shadow: 0 20px 50px rgba(255,204,0,0.1);
+    }
+    .trip-summary {
+        background: linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%);
+        border-radius: 20px;
+        padding: 20px;
+        margin-bottom: 30px;
+        text-align: center;
+        border: 1px solid #333;
+    }
+    .trip-icon {
+        font-size: 40px;
+        margin-bottom: 10px;
+    }
+    .trip-details {
+        font-size: 14px;
+        color: #888;
+    }
+    .trip-value {
+        font-size: 18px;
+        font-weight: bold;
+        color: #ffcc00;
+        margin-top: 5px;
+    }
+    .voice-status-card {
+        background: linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%);
+        border-radius: 60px;
+        padding: 25px;
+        margin-bottom: 30px;
+        text-align: center;
+        transition: all 0.3s ease;
+        animation: breathe 2s ease-in-out infinite;
+    }
+    @keyframes breathe {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 10px #ffcc00; }
+        50% { transform: scale(1.02); box-shadow: 0 0 30px #ffcc00; }
+    }
+    .mic-icon {
+        font-size: 50px;
+        display: inline-block;
+        animation: vibrate 1.5s ease-in-out infinite;
+    }
+    @keyframes vibrate {
+        0%, 100% { transform: scale(1); }
+        25% { transform: scale(1.1); }
+        75% { transform: scale(1.05); }
+    }
+    .status-text {
+        font-size: 24px;
+        font-weight: bold;
+        margin-top: 12px;
+        color: #000;
+    }
+    .instruction-text {
+        font-size: 16px;
+        margin-top: 8px;
+        color: #333;
+    }
+    .feedback-section {
+        margin: 20px 0;
+    }
+    .feedback-buttons {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+        margin: 20px 0;
+        flex-wrap: wrap;
+    }
+    .feedback-btn {
+        background: #1a1a1a;
+        border: 2px solid #333;
+        padding: 12px 25px;
+        border-radius: 50px;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s;
+        color: #ffcc00;
+    }
+    .feedback-btn.selected {
+        background: #ffcc00;
+        color: #000;
+        border-color: #ffcc00;
+        transform: scale(1.05);
+    }
+    .feedback-btn:hover {
+        transform: scale(1.05);
+        border-color: #ffcc00;
+    }
+    .rating-section {
+        text-align: center;
+        margin: 20px 0;
+    }
+    .rating-label {
+        font-size: 16px;
+        color: #888;
+        margin-bottom: 15px;
+    }
+    .stars {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        font-size: 50px;
+        cursor: pointer;
+    }
+    .star {
+        color: #555;
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+    .star.selected {
+        color: #ffcc00;
+        text-shadow: 0 0 10px #ffcc00;
+        transform: scale(1.1);
+    }
+    .star:hover {
+        transform: scale(1.2);
+        color: #ffcc00;
+    }
+    .feedback-display {
+        background: #1a1a1a;
+        border-radius: 15px;
+        padding: 20px;
+        margin: 20px 0;
+        text-align: center;
+        border-left: 4px solid #ffcc00;
+    }
+    .feedback-label {
+        font-size: 12px;
+        color: #888;
+        letter-spacing: 1px;
+    }
+    .feedback-value {
+        font-size: 20px;
+        font-weight: bold;
+        color: #ffcc00;
+        margin-top: 10px;
+        word-break: break-all;
+    }
+    .submit-btn {
+        background: linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%);
+        color: #000;
+        border: none;
+        padding: 15px 30px;
+        border-radius: 50px;
+        font-size: 20px;
+        font-weight: bold;
+        width: 100%;
+        margin-top: 20px;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: none;
+    }
+    .submit-btn:hover {
+        transform: scale(1.02);
+        box-shadow: 0 5px 20px rgba(255,204,0,0.3);
+    }
+    
+    .thankyou-message {
+        text-align: center;
+        padding: 30px;
+        background: linear-gradient(135deg, #00C851 0%, #00A844 100%);
+        border-radius: 20px;
+        margin-top: 20px;
+        display: none;
+    }
+    
+    .thankyou-message h2 {
+        color: white;
+        margin-bottom: 10px;
+    }
+    
+    .thankyou-message p {
+        color: white;
+    }
+    
+    .iot-status {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-family: monospace;
+        cursor: pointer;
+        z-index: 9999;
+        transition: all 0.3s;
+    }
+    
+    .iot-status:hover {
+        transform: scale(1.05);
+    }
+    
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0,0,0,0);
+        border: 0;
+    }
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="trip-summary">
+        <div class="trip-icon">🚗</div>
+        <div class="trip-details">Your Recent Trip</div>
+        <div class="trip-value" id="tripSummary">Loading...</div>
+    </div>
+    
+    <div class="voice-status-card" id="voiceStatusCard">
+        <div class="mic-icon" id="micIcon">🎤</div>
+        <div class="status-text" id="statusText">Initializing...</div>
+        <div class="instruction-text" id="instructionText">Voice Assistant Starting</div>
+    </div>
+    
+    <div class="feedback-section">
+        <div class="feedback-buttons" id="feedbackButtons">
+            <button class="feedback-btn" data-feedback="Excellent">😊 Excellent</button>
+            <button class="feedback-btn" data-feedback="Good">🙂 Good</button>
+            <button class="feedback-btn" data-feedback="Average">😐 Average</button>
+            <button class="feedback-btn" data-feedback="Bad">😞 Bad</button>
+        </div>
+    </div>
+    
+    <div class="rating-section">
+        <div class="rating-label">⭐ Rate Your Ride (1-5 Stars)</div>
+        <div class="stars" id="starsContainer">
+            <span class="star" data-rating="1">★</span>
+            <span class="star" data-rating="2">★</span>
+            <span class="star" data-rating="3">★</span>
+            <span class="star" data-rating="4">★</span>
+            <span class="star" data-rating="5">★</span>
+        </div>
+    </div>
+    
+    <div class="feedback-display">
+        <div class="feedback-label">📝 YOUR FEEDBACK</div>
+        <div class="feedback-value" id="feedbackDisplay">
+            <span class="placeholder">Waiting for your feedback...</span>
+        </div>
+    </div>
+    
+    <button class="submit-btn" id="submitBtn" onclick="submitFeedback()">
+        ✅ SUBMIT FEEDBACK
+    </button>
+    
+    <div class="thankyou-message" id="thankyouMessage">
+        <h2>🎉 Thank You!</h2>
+        <p>Your feedback has been recorded.</p>
+        <p>Redirecting to home...</p>
+    </div>
+    
+    <div class="sr-only" id="srMessage" aria-live="polite"></div>
+</div>
+
+<script src="/js/voice-emergency-helper.js"></script>
+<script>
+// ==================== IoT CONFIGURATION ====================
+const IOT_SERVER = 'http://localhost:3000';
+const DEVICE_ID = 'nodemcu_001';
+let iotConnected = false;
+let currentLocation = { lat: 28.6139, lng: 77.2090 };
+
+// Get data from previous pages
+const selectedRide = localStorage.getItem('selectedRide') || 'Car';
+const destination = localStorage.getItem('destination') || 'your destination';
+const username = localStorage.getItem('username') || 'Guest';
+
+// Display trip summary
+document.getElementById('tripSummary').innerHTML = `${selectedRide} to ${destination}<br>👤 ${username}`;
+
+// ==================== FEEDBACK STATE ====================
+let selectedFeedback = "";
+let selectedRating = 0;
+let step = 0; // 0=feedback, 1=rating, 2=confirm
+let isListening = false;
+let recognition = null;
+let isProcessing = false;
+
+// ==================== CHECK IoT STATUS ====================
+async function checkIoTStatus() {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/device/${DEVICE_ID}`);
+        const data = await response.json();
+        iotConnected = data.connected;
+        if (data.gps) currentLocation = data.gps;
+        
+        let statusDiv = document.getElementById('iot-status');
+        if (!statusDiv) {
+            statusDiv = document.createElement('div');
+            statusDiv.id = 'iot-status';
+            document.body.appendChild(statusDiv);
+        }
+        
+        statusDiv.className = 'iot-status';
+        statusDiv.style.background = iotConnected ? '#00C851' : '#ffcc00';
+        statusDiv.style.color = iotConnected ? 'white' : 'black';
+        statusDiv.innerHTML = iotConnected ? '🟢 IoT Hardware Connected' : '🟡 IoT Simulation Mode';
+        statusDiv.onclick = () => window.open('/simulator', '_blank');
+        
+        return data;
+    } catch (error) {
+        iotConnected = false;
+        return null;
+    }
+}
+
+// ==================== TRIGGER IoT SOS ====================
+async function triggerIoT_SOS(emergencyType) {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/sos`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                deviceId: DEVICE_ID,
+                emergencyType: emergencyType,
+                userId: username,
+                location: currentLocation,
+                feedback: { text: selectedFeedback, rating: selectedRating }
+            })
+        });
+        const data = await response.json();
+        console.log("IoT SOS triggered:", data);
+        return data.success;
+    } catch (error) {
+        console.error("IoT SOS failed:", error);
+        return false;
+    }
+}
+
+// ==================== HANDS-FREE VOICE FEEDBACK ====================
+function initSpeechRecognition() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        updateUI('error', '❌ Voice Not Supported', 'Please use Chrome browser');
+        return false;
+    }
+    
+    recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    
+    recognition.onstart = function() {
+        isListening = true;
+        if (step === 0) {
+            updateUI('listening', '🎤 Listening...', 'Tell us about your experience');
+        } else if (step === 1) {
+            updateUI('listening', '🎤 Listening...', 'Say a number 1 to 5');
+        } else if (step === 2) {
+            updateUI('listening', '🎤 Listening...', 'Say Submit to confirm');
+        }
+    };
+    
+    recognition.onend = function() {
+        isListening = false;
+        if (emergencyRedirecting) return;
+        if (step === 0 && !selectedFeedback && !isProcessing) {
+            setTimeout(() => askForFeedback(), 500);
+        } else if (step === 1 && !selectedRating && !isProcessing) {
+            setTimeout(() => askForRating(), 500);
+        } else if (step === 2 && !isProcessing) {
+            setTimeout(() => askForConfirmation(), 500);
+        }
+    };
+    
+    recognition.onresult = function(event) {
+        if (isProcessing) return;
+        isProcessing = true;
+        
+        const spoken = event.results[0][0].transcript.toLowerCase().trim();
+        console.log("User said:", spoken);
+        updateScreenReader(`You said: ${spoken}`);
+        
+        if (window.VoiceRideEmergency && VoiceRideEmergency.detectEmergencyPhrase(spoken)) {
+            if (emergencyRedirecting) { isProcessing = false; return; }
+            emergencyRedirecting = true;
+            updateScreenReader("Emergency detected!");
+            if (recognition) { try { recognition.stop(); } catch (e) {} }
+            speak("Emergency detected! Triggering IoT SOS...");
+            triggerIoT_SOS("Voice Emergency on Feedback");
+            updateUI('emergency', '🚨 EMERGENCY', 'SOS sent to IoT device');
+            setTimeout(() => {
+                window.location.href = "emergency.html";
+            }, 2000);
+            isProcessing = false;
+            return;
+        }
+        
+        if (step === 0) {
+            // Get feedback text
+            selectedFeedback = spoken;
+            document.getElementById('feedbackDisplay').innerHTML = selectedFeedback;
+            
+            // Highlight corresponding button
+            document.querySelectorAll('.feedback-btn').forEach(btn => {
+                if (selectedFeedback.toLowerCase().includes(btn.getAttribute('data-feedback').toLowerCase())) {
+                    btn.classList.add('selected');
+                }
+            });
+            
+            updateScreenReader(`Feedback: ${selectedFeedback}`);
+            updateUI('success', '✅ Feedback Received', 'Now rate your ride 1 to 5 stars');
+            
+            speak(`Thank you for your feedback. Now please rate your ride from 1 to 5 stars.`, function() {
+                step = 1;
+                setTimeout(() => askForRating(), 500);
+            });
+        } 
+        else if (step === 1) {
+            // Get rating
+            let rating = 0;
+            if (spoken.includes("1") || spoken.includes("one")) rating = 1;
+            else if (spoken.includes("2") || spoken.includes("two")) rating = 2;
+            else if (spoken.includes("3") || spoken.includes("three")) rating = 3;
+            else if (spoken.includes("4") || spoken.includes("four")) rating = 4;
+            else if (spoken.includes("5") || spoken.includes("five")) rating = 5;
+            
+            if (rating > 0) {
+                selectedRating = rating;
+                updateStars(rating);
+                updateScreenReader(`Rating: ${rating} stars`);
+                updateUI('success', `⭐ ${rating} Stars`, 'Say Submit to complete feedback');
+                
+                speak(`You rated ${rating} stars. Say Submit to complete your feedback.`, function() {
+                    step = 2;
+                    setTimeout(() => askForConfirmation(), 500);
+                });
+            } else {
+                speak("Please say a number from 1 to 5.", function() {
+                    isProcessing = false;
+                    setTimeout(() => askForRating(), 500);
+                });
+            }
+        }
+        else if (step === 2) {
+            // Confirm submission
+            if (spoken.includes("submit") || spoken.includes("send") || spoken.includes("finish") || spoken.includes("ok")) {
+                submitFeedback();
+            } else {
+                speak("Say Submit to complete your feedback.", function() {
+                    isProcessing = false;
+                    setTimeout(() => askForConfirmation(), 500);
+                });
+            }
+        }
+        
+        isProcessing = false;
+    };
+    
+    recognition.onerror = function(event) {
+        console.error("Recognition error:", event.error);
+        isListening = false;
+        isProcessing = false;
+        
+        if (event.error === 'not-allowed') {
+            updateUI('error', '❌ Microphone Access Denied', 'Please allow microphone');
+        } else if (step === 0 && !selectedFeedback) {
+            updateUI('error', '🎤 Could Not Hear', 'Please try again');
+            setTimeout(() => askForFeedback(), 1500);
+        } else if (step === 1 && !selectedRating) {
+            updateUI('error', '🎤 Could Not Hear', 'Please say 1 to 5');
+            setTimeout(() => askForRating(), 1500);
+        }
+    };
+    
+    return true;
+}
+
+function askForFeedback() {
+    updateUI('waiting', '📝 Your Experience', 'Tell us about your ride');
+    speak("Thank you for riding with VoiceRide. Please tell us about your experience. You can say Excellent, Good, Average, Bad, or share any comments.", function() {
+        setTimeout(() => {
+            if (!selectedFeedback && !isListening) startListening();
+        }, 500);
+    });
+}
+
+function askForRating() {
+    updateUI('waiting', '⭐ Rate Your Ride', 'Say 1 to 5 stars');
+    speak("Now please rate your ride from 1 to 5 stars. 1 is poor, 5 is excellent.", function() {
+        setTimeout(() => {
+            if (!selectedRating && !isListening) startListening();
+        }, 500);
+    });
+}
+
+function askForConfirmation() {
+    updateUI('waiting', '✅ Confirm', 'Say Submit to finish');
+    speak(`Your feedback: ${selectedFeedback}. Rating: ${selectedRating} stars. Say Submit to complete.`, function() {
+        setTimeout(() => {
+            if (!isListening) startListening();
+        }, 500);
+    });
+}
+
+function startListening() {
+    if (emergencyRedirecting) return;
+    if (!recognition) {
+        initSpeechRecognition();
+    }
+    
+    if (step === 2 && selectedFeedback && selectedRating) {
+        // Already have feedback and rating, just waiting for submit
+        if (!isListening) {
+            try { recognition.start(); }
+            catch(e) { setTimeout(startListening, 1000); }
+        }
+        return;
+    }
+    
+    if (!isListening && !isProcessing) {
+        try {
+            recognition.start();
+        } catch(e) {
+            console.log("Error starting:", e);
+            setTimeout(() => startListening(), 1000);
+        }
+    }
+}
+
+function updateStars(rating) {
+    const stars = document.querySelectorAll('.star');
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.classList.add('selected');
+        } else {
+            star.classList.remove('selected');
+        }
+    });
+}
+
+function selectFeedbackManually(feedback) {
+    if (step > 0) return;
+    
+    selectedFeedback = feedback;
+    document.getElementById('feedbackDisplay').innerHTML = feedback;
+    
+    document.querySelectorAll('.feedback-btn').forEach(btn => {
+        if (btn.getAttribute('data-feedback') === feedback) {
+            btn.classList.add('selected');
+        } else {
+            btn.classList.remove('selected');
+        }
+    });
+    
+    updateScreenReader(`Feedback: ${feedback}`);
+    updateUI('success', '✅ Feedback Received', 'Now rate your ride 1 to 5 stars');
+    
+    if (recognition && isListening) recognition.stop();
+    
+    speak(`You selected ${feedback}. Now please rate your ride from 1 to 5 stars.`, function() {
+        step = 1;
+        setTimeout(() => askForRating(), 500);
+    });
+}
+
+function selectRatingManually(rating) {
+    if (step !== 1) return;
+    
+    selectedRating = rating;
+    updateStars(rating);
+    updateScreenReader(`Rating: ${rating} stars`);
+    updateUI('success', `⭐ ${rating} Stars`, 'Say Submit to complete feedback');
+    
+    if (recognition && isListening) recognition.stop();
+    
+    speak(`You rated ${rating} stars. Say Submit to complete your feedback.`, function() {
+        step = 2;
+        setTimeout(() => askForConfirmation(), 500);
+    });
+}
+
+function submitFeedback() {
+    if (!selectedFeedback || !selectedRating) {
+        speak("Please provide both feedback and rating first.");
+        return;
+    }
+    
+    isProcessing = true;
+    
+    if (recognition && isListening) recognition.stop();
+    
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.style.display = 'block';
+    submitBtn.innerHTML = '📤 Submitting...';
+    submitBtn.disabled = true;
+    
+    updateUI('success', '✅ Submitting...', 'Thank you for your feedback');
+    
+    // Save feedback to localStorage
+    const feedbackData = {
+        username: username,
+        ride: selectedRide,
+        destination: destination,
+        feedback: selectedFeedback,
+        rating: selectedRating,
+        timestamp: new Date().toISOString(),
+        iotConnected: iotConnected
+    };
+    
+    localStorage.setItem('lastFeedback', JSON.stringify(feedbackData));
+    
+    // Also save to feedback history
+    let feedbackHistory = JSON.parse(localStorage.getItem('feedbackHistory') || '[]');
+    feedbackHistory.unshift(feedbackData);
+    if (feedbackHistory.length > 10) feedbackHistory.pop();
+    localStorage.setItem('feedbackHistory', JSON.stringify(feedbackHistory));
+    
+    speak(`Thank you for your feedback. You rated ${selectedRating} stars and said ${selectedFeedback}. Your response has been recorded.`, function() {
+        updateUI('success', '🎉 Thank You!', 'Redirecting to home');
+        
+        // Show thank you message
+        document.getElementById('thankyouMessage').style.display = 'block';
+        document.querySelector('.submit-btn').style.display = 'none';
+        
+        setTimeout(() => {
+            window.location.href = "index.html";
+        }, 3000);
+    });
+}
+
+function speak(text, callback) {
+    if (!window.speechSynthesis) {
+        if (callback) callback();
+        return;
+    }
+    
+    window.speechSynthesis.cancel();
+    
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "en-US";
+    speech.rate = 0.85;
+    speech.pitch = 1;
+    speech.volume = 1;
+    
+    speech.onend = function() {
+        if (callback) callback();
+    };
+    
+    speech.onerror = function() {
+        if (callback) callback();
+    };
+    
+    window.speechSynthesis.speak(speech);
+}
+
+function updateUI(state, status, instruction) {
+    const statusEl = document.getElementById('statusText');
+    const instructionEl = document.getElementById('instructionText');
+    const card = document.getElementById('voiceStatusCard');
+    const micIcon = document.getElementById('micIcon');
+    
+    if (statusEl) statusEl.innerHTML = status;
+    if (instructionEl) instructionEl.innerHTML = instruction;
+    
+    if (state === 'listening') {
+        card.style.animation = 'breathe 0.8s ease-in-out infinite';
+        micIcon.style.animation = 'vibrate 0.5s ease-in-out infinite';
+    } else if (state === 'success') {
+        card.style.background = 'linear-gradient(135deg, #00C851 0%, #00A844 100%)';
+        card.style.animation = 'none';
+        micIcon.style.animation = 'none';
+    } else if (state === 'emergency') {
+        card.style.background = 'linear-gradient(135deg, #ff4444 0%, #cc0000 100%)';
+        card.style.animation = 'breathe 0.5s infinite';
+    } else if (state === 'error') {
+        card.style.background = 'linear-gradient(135deg, #ff4444 0%, #cc0000 100%)';
+        setTimeout(() => {
+            if (step < 2) {
+                card.style.background = 'linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%)';
+                card.style.animation = 'breathe 2s ease-in-out infinite';
+            }
+        }, 1500);
+    } else {
+        card.style.background = 'linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%)';
+        micIcon.style.animation = 'vibrate 1.5s ease-in-out infinite';
+    }
+    
+    // Show submit button when both feedback and rating are selected
+    if (selectedFeedback && selectedRating) {
+        document.getElementById('submitBtn').style.display = 'block';
+    }
+}
+
+function updateScreenReader(message) {
+    const srDiv = document.getElementById('srMessage');
+    if (srDiv) {
+        srDiv.innerHTML = message;
+    }
+}
+
+// ==================== MANUAL BUTTON HANDLERS ====================
+document.querySelectorAll('.feedback-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        selectFeedbackManually(btn.getAttribute('data-feedback'));
+    });
+});
+
+document.querySelectorAll('.star').forEach(star => {
+    star.addEventListener('click', () => {
+        const rating = parseInt(star.getAttribute('data-rating'));
+        selectRatingManually(rating);
+    });
+});
+
+// ==================== INITIALIZE PAGE ====================
+window.onload = function() {
+    // Check IoT status
+    checkIoTStatus();
+    
+    // Initialize voice recognition
+    initSpeechRecognition();
+    
+    // Clear previous feedback from display
+    document.getElementById('feedbackDisplay').innerHTML = '<span class="placeholder">Waiting for your feedback...</span>';
+    
+    // Start the voice flow
+    setTimeout(() => {
+        if (!selectedFeedback && !selectedRating) {
+            askForFeedback();
+        }
+    }, 500);
+    
+    // Periodic IoT status check
+    setInterval(checkIoTStatus, 10000);
+};
+
+// Clean up on page unload
+window.onbeforeunload = function() {
+    if (recognition) {
+        try {
+            recognition.abort();
+        } catch(e) {}
+    }
+    window.speechSynthesis.cancel();
+};
+</script>
+</body>
+</html>

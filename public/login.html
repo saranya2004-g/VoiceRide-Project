@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceRide - Voice Login with IoT</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body{
+    font-family:'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+    color:#ffcc00;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+  }
+  .container{
+    width:90%;
+    max-width:500px;
+    margin:20px auto;
+    background: rgba(0,0,0,0.85);
+    border-radius:30px;
+    padding:40px 30px;
+    border: 2px solid rgba(255,204,0,0.3);
+    box-shadow: 0 20px 50px rgba(255,204,0,0.1);
+  }
+  .logo{ text-align:center; font-size:70px; margin-bottom:20px; animation: float 3s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  h1{ text-align:center; font-size:36px; margin-bottom:10px; color:#ffcc00; letter-spacing:2px; }
+  .tagline{ text-align:center; color:#ffcc00; opacity:0.8; margin-bottom:40px; font-size:14px; }
+
+  .voice-status-card{
+    background: linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%);
+    border-radius:80px;
+    padding:25px;
+    margin-bottom:40px;
+    text-align:center;
+    transition: all 0.3s ease;
+    animation: breathe 2s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%,100%{ transform:scale(1); box-shadow:0 0 10px #ffcc00; }
+    50%{ transform:scale(1.02); box-shadow:0 0 30px #ffcc00; }
+  }
+  .mic-icon{ font-size:60px; display:inline-block; animation: vibrate 1.5s ease-in-out infinite; }
+  @keyframes vibrate { 0%,100%{transform:scale(1)} 25%{transform:scale(1.1)} 75%{transform:scale(1.05)} }
+  .status-text{ font-size:28px; font-weight:bold; margin-top:15px; color:#000; }
+  .instruction-text{ font-size:18px; margin-top:10px; color:#333; }
+
+  .info-box{
+    background: linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%);
+    border-left: 4px solid #ffcc00;
+    padding:20px;
+    margin:20px 0;
+    border-radius:15px;
+    transition: all 0.3s;
+  }
+  .info-box:hover{ transform: translateX(5px); }
+  .info-label{ font-size:12px; color:#888; margin-bottom:5px; letter-spacing:1px; }
+  .info-value{ font-size:24px; font-weight:bold; color:#ffcc00; word-break:break-all; }
+
+  .demo-accounts{
+    background:#1a1a1a;
+    border-radius:15px;
+    padding:15px;
+    margin-top:20px;
+    text-align:center;
+    font-size:12px;
+    color:#888;
+  }
+  .demo-accounts span{ color:#ffcc00; font-weight:bold; }
+
+  .iot-status{
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: monospace;
+    cursor: pointer;
+    z-index: 9999;
+    transition: all 0.3s;
+  }
+  .iot-status:hover{ transform: scale(1.05); }
+
+  .sr-only{
+    position:absolute;
+    width:1px;
+    height:1px;
+    padding:0;
+    margin:-1px;
+    overflow:hidden;
+    clip: rect(0,0,0,0);
+    border:0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="logo">🎤</div>
+  <h1>VOICERIDE</h1>
+  <div class="tagline">Voice-Controlled • IoT Connected • Hands-Free</div>
+
+  <div class="voice-status-card" id="voiceStatusCard">
+    <div class="mic-icon" id="micIcon">🎤</div>
+    <div class="status-text" id="statusText">Initializing...</div>
+    <div class="instruction-text" id="instructionText">Voice Assistant Starting</div>
+  </div>
+
+  <div class="info-box">
+    <div class="info-label">👤 USERNAME</div>
+    <div class="info-value" id="usernameDisplay">—</div>
+  </div>
+
+  <div class="info-box">
+    <div class="info-label">🔒 PASSWORD</div>
+    <div class="info-value" id="passwordDisplay">••••••</div>
+  </div>
+
+  <div class="demo-accounts">
+    💡 Demo Accounts: <span>Rahul</span> | <span>Priya</span> | <span>Amit</span><br>
+    Any username works! Say any name as username, then any password.
+  </div>
+
+  <div class="sr-only" id="srMessage" aria-live="polite"></div>
+</div>
+
+<script src="/js/voice-emergency-helper.js"></script>
+<script>
+  // ==================== IoT CONFIGURATION ====================
+  const IOT_SERVER = 'http://localhost:3000';
+  const DEVICE_ID = 'nodemcu_001';
+  let iotConnected = false;
+  let currentLocation = { lat: 28.6139, lng: 77.2090 };
+
+  // ==================== LOGIN STATE ====================
+  let step = 0; // 0=username, 1=password, 2=confirm
+  let username = "";
+  let password = "";
+  let isListening = false;
+  let recognition = null;
+  let isProcessing = false;
+  let emergencyRedirecting = false;
+
+  // prompt control (prevents repeating "say username" etc.)
+  let promptedStep = { 0: false, 1: false, 2: false };
+  let flowStarted = false;
+
+  // ==================== CHECK IoT STATUS ====================
+  async function checkIoTStatus() {
+    try {
+      const response = await fetch(`${IOT_SERVER}/api/device/${DEVICE_ID}`);
+      const data = await response.json();
+      iotConnected = data.connected;
+      if (data.gps) currentLocation = data.gps;
+
+      let statusDiv = document.getElementById('iot-status');
+      if (!statusDiv) {
+        statusDiv = document.createElement('div');
+        statusDiv.id = 'iot-status';
+        document.body.appendChild(statusDiv);
+      }
+      statusDiv.className = 'iot-status';
+      statusDiv.style.background = iotConnected ? '#00C851' : '#ffcc00';
+      statusDiv.style.color = iotConnected ? 'white' : 'black';
+      statusDiv.innerHTML = iotConnected ? '🟢 IoT Hardware Connected' : '🟡 IoT Simulation Mode';
+      statusDiv.onclick = () => window.open('/simulator', '_blank');
+      return data;
+    } catch (error) {
+      iotConnected = false;
+      let statusDiv = document.getElementById('iot-status');
+      if (!statusDiv) {
+        statusDiv = document.createElement('div');
+        statusDiv.id = 'iot-status';
+        document.body.appendChild(statusDiv);
+      }
+      statusDiv.className = 'iot-status';
+      statusDiv.style.background = '#ffcc00';
+      statusDiv.style.color = 'black';
+      statusDiv.innerHTML = '🟡 IoT Simulation Mode';
+      statusDiv.onclick = () => window.open('/simulator', '_blank');
+      return null;
+    }
+  }
+
+  // ==================== TRIGGER IoT SOS ====================
+  async function triggerIoT_SOS(emergencyType) {
+    try {
+      const response = await fetch(`${IOT_SERVER}/api/sos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: DEVICE_ID,
+          emergencyType: emergencyType,
+          userId: username || 'guest',
+          location: currentLocation
+        })
+      });
+      const data = await response.json();
+      console.log("IoT SOS triggered:", data);
+      return data.success;
+    } catch (error) {
+      console.error("IoT SOS failed:", error);
+      return false;
+    }
+  }
+
+  // ==================== SPEECH ====================
+  function speak(text, callback) {
+    if (!window.speechSynthesis) { if (callback) callback(); return; }
+    window.speechSynthesis.cancel();
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "en-US";
+    speech.rate = 0.85;
+    speech.pitch = 1;
+    speech.volume = 1;
+    speech.onend = function(){ if (callback) callback(); };
+    speech.onerror = function(){ if (callback) callback(); };
+    window.speechSynthesis.speak(speech);
+  }
+
+  function stopSpeaking() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+
+  // ==================== UI ====================
+  function updateUI(state, status, instruction) {
+    const statusEl = document.getElementById('statusText');
+    const instructionEl = document.getElementById('instructionText');
+    const card = document.getElementById('voiceStatusCard');
+    const micIcon = document.getElementById('micIcon');
+
+    if (statusEl) statusEl.innerHTML = status;
+    if (instructionEl) instructionEl.innerHTML = instruction;
+
+    if (state === 'listening') {
+      card.style.animation = 'breathe 0.8s ease-in-out infinite';
+      micIcon.style.animation = 'vibrate 0.5s ease-in-out infinite';
+    } else if (state === 'success') {
+      card.style.background = 'linear-gradient(135deg, #00C851 0%, #00A844 100%)';
+      card.style.animation = 'none';
+      micIcon.style.animation = 'none';
+    } else if (state === 'emergency') {
+      card.style.background = 'linear-gradient(135deg, #ff4444 0%, #cc0000 100%)';
+      card.style.animation = 'breathe 0.5s infinite';
+    } else if (state === 'error') {
+      card.style.background = 'linear-gradient(135deg, #ff4444 0%, #cc0000 100%)';
+      setTimeout(() => {
+        if (step < 2) {
+          card.style.background = 'linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%)';
+          card.style.animation = 'breathe 2s ease-in-out infinite';
+        }
+      }, 1500);
+    } else {
+      card.style.background = 'linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%)';
+      micIcon.style.animation = 'vibrate 1.5s ease-in-out infinite';
+    }
+  }
+
+  function updateScreenReader(message) {
+    const srDiv = document.getElementById('srMessage');
+    if (srDiv) srDiv.innerHTML = message;
+  }
+
+  // ==================== RECOGNITION ====================
+  function initSpeechRecognition() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      updateUI('error', '❌ Browser Not Supported', 'Please use Chrome, Edge, or Safari');
+      return false;
+    }
+
+    recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = function() {
+      isListening = true;
+      if (step === 0) updateUI('listening', '🎤 Listening...', 'Say your username now');
+      else if (step === 1) updateUI('listening', '🎤 Listening...', 'Say your password now');
+      else updateUI('listening', '🎤 Listening...', 'Say Login to continue');
+    };
+
+    recognition.onend = function() {
+      isListening = false;
+      if (!flowStarted || emergencyRedirecting || isProcessing) return;
+
+      // IMPORTANT: do NOT call askForUsername() again (that repeats speech).
+      // Just re-start listening silently.
+      setTimeout(() => {
+        if (emergencyRedirecting || isProcessing) return;
+        if (step === 0 && !username) startListening();
+        else if (step === 1 && !password) startListening();
+        else if (step === 2) startListening();
+      }, 400);
+    };
+
+    recognition.onresult = function(event) {
+      if (isProcessing) return;
+      isProcessing = true;
+
+      const spoken = event.results[0][0].transcript;
+      const spokenLower = spoken.toLowerCase().trim();
+      console.log("User said:", spoken);
+      updateScreenReader(`You said: ${spoken}`);
+
+      if (window.VoiceRideEmergency && VoiceRideEmergency.detectEmergencyPhrase(spokenLower)) {
+        if (emergencyRedirecting) { isProcessing = false; return; }
+        emergencyRedirecting = true;
+        updateScreenReader("Emergency detected!");
+        if (recognition) { try { recognition.stop(); } catch (e) {} }
+        speak("Emergency detected! Triggering IoT SOS...");
+        triggerIoT_SOS("Voice Emergency on Login");
+        updateUI('emergency', '🚨 EMERGENCY', 'SOS sent to IoT device');
+        setTimeout(() => { window.location.href = "emergency.html"; }, 2000);
+        isProcessing = false;
+        return;
+      }
+
+      if (step === 0) {
+        username = spoken;
+        document.getElementById('usernameDisplay').innerHTML = username;
+        updateScreenReader(`Username set to ${username}`);
+        updateUI('success', '✅ Username Received', `Welcome ${username}`);
+        speak(`Username set to ${username}. Now please say your password.`, function() {
+          step = 1;
+          promptedStep[1] = false;
+          setTimeout(askForPassword, 300);
+        });
+      } else if (step === 1) {
+        password = spoken;
+        const maskedPassword = '•'.repeat(Math.min(10, password.length));
+        document.getElementById('passwordDisplay').innerHTML = maskedPassword;
+        updateScreenReader(`Password received`);
+        updateUI('success', '✅ Password Received', 'Password saved');
+        speak(`Password received. Say Login to continue.`, function() {
+          step = 2;
+          promptedStep[2] = false;
+          setTimeout(askForConfirmation, 300);
+        });
+      } else if (step === 2) {
+        if (spokenLower.includes("login") || spokenLower.includes("log in") || spokenLower.includes("sign in") || spokenLower.includes("continue")) {
+          updateScreenReader(`Logging in as ${username}`);
+          updateUI('success', '✅ Login Successful', `Welcome ${username}`);
+          localStorage.setItem('username', username);
+          localStorage.setItem('isLoggedIn', 'true');
+          localStorage.setItem('loginTime', new Date().toISOString());
+          speak(`Welcome ${username}. Redirecting to booking page.`, function() {
+            setTimeout(() => { window.location.href = "booking.html"; }, 1200);
+          });
+        } else {
+          // don't re-speak the full prompt, just hint once
+          speak("Say Login to continue.", function() {
+            isProcessing = false;
+            setTimeout(() => startListening(), 400);
+          });
+        }
+      }
+
+      isProcessing = false;
+    };
+
+    recognition.onerror = function(event) {
+      console.error("Recognition error:", event.error);
+      isListening = false;
+      isProcessing = false;
+
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        updateUI('error', '❌ Microphone blocked', 'Allow microphone in site settings, then reload');
+        return;
+      }
+
+      // For no-speech/network/etc: do NOT repeat prompts, just listen again
+      updateUI('error', '🎤 Could Not Hear', 'Listening again...');
+      setTimeout(() => {
+        if (!emergencyRedirecting) startListening();
+      }, 700);
+    };
+
+    return true;
+  }
+
+  function startListening() {
+    if (emergencyRedirecting) return;
+    if (!recognition) {
+      const ok = initSpeechRecognition();
+      if (!ok) return;
+    }
+
+    if (isListening || isProcessing) return;
+
+    // Stop TTS before turning on mic (prevents loops)
+    stopSpeaking();
+
+    try {
+      recognition.start();
+    } catch (e) {
+      console.log("Error starting recognition:", e);
+      setTimeout(() => {
+        if (!isListening && !isProcessing && !emergencyRedirecting) {
+          try { recognition.start(); } catch (e2) {}
+        }
+      }, 900);
+    }
+  }
+
+  // ==================== FLOW (PROMPT ONCE PER STEP) ====================
+  function askForUsername() {
+    updateUI('waiting', '👤 Say Username', 'Please say your username');
+    if (!promptedStep[0]) {
+      promptedStep[0] = true;
+      speak("Welcome to VoiceRide. Please say your username.", function() {
+        setTimeout(() => { if (!username) startListening(); }, 300);
+      });
+    } else {
+      setTimeout(() => { if (!username) startListening(); }, 200);
+    }
+  }
+
+  function askForPassword() {
+    updateUI('waiting', '🔒 Say Password', 'Please say your password');
+    if (!promptedStep[1]) {
+      promptedStep[1] = true;
+      speak("Now please say your password.", function() {
+        setTimeout(() => { if (!password) startListening(); }, 300);
+      });
+    } else {
+      setTimeout(() => { if (!password) startListening(); }, 200);
+    }
+  }
+
+  function askForConfirmation() {
+    updateUI('waiting', '✅ Confirm Login', 'Say Login to continue');
+    if (!promptedStep[2]) {
+      promptedStep[2] = true;
+      speak(`Username ${username}. Say Login to continue.`, function() {
+        setTimeout(() => startListening(), 300);
+      });
+    } else {
+      setTimeout(() => startListening(), 200);
+    }
+  }
+
+  // ==================== INITIALIZE PAGE ====================
+  window.onload = function() {
+    localStorage.removeItem('isLoggedIn');
+    checkIoTStatus();
+    setInterval(checkIoTStatus, 10000);
+
+    const supported = initSpeechRecognition();
+    if (!supported) return;
+
+    flowStarted = true;
+    step = 0;
+    promptedStep = { 0: false, 1: false, 2: false };
+
+    // hands-free start
+    setTimeout(() => {
+      askForUsername();
+    }, 500);
+  };
+
+  window.onbeforeunload = function() {
+    if (recognition) { try { recognition.abort(); } catch(e) {} }
+    stopSpeaking();
+  };
+</script>
+</body>
+</html>

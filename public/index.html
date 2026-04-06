@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceRide - Welcome</title>
+<link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ff0000">
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+        overflow: hidden;
+        cursor: pointer;
+        font-family: 'Segoe UI', Arial, sans-serif;
+    }
+    
+    .logo-container {
+        text-align: center;
+        animation: fadeInUp 1.5s ease-out;
+    }
+    
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .logo {
+        width: 180px;
+        height: 180px;
+        background: linear-gradient(135deg, #7CFC00 0%, #7CFC00 100%);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 30px;
+        animation: pulse 2s ease-in-out infinite;
+        box-shadow: 0 0 30px rgba(124, 252, 0, 
+        
+        0.5);
+    }
+    
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(124, 252, 0, 0.5); }
+        50% { transform: scale(1.05); box-shadow: 0 0 50px rgba(124, 252, 0, 0.8); }
+    }
+    
+    .logo-icon {
+        font-size: 100px;
+        animation: float 3s ease-in-out infinite;
+    }
+    
+    @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+    }
+    
+    .welcome-text {
+        font-size: 48px;
+        font-weight: bold;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        margin-top: 20px;
+        background: linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        animation: shine 2s ease-in-out infinite;
+    }
+    
+    @keyframes shine {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.8; }
+    }
+    
+    .tagline {
+        font-size: 18px;
+        color: #ffcc00;
+        margin-top: 15px;
+        opacity: 0.8;
+        letter-spacing: 2px;
+    }
+    
+    .voice-indicator {
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0,0,0,0.7);
+        padding: 10px 20px;
+        border-radius: 50px;
+        font-size: 14px;
+        color: #ffcc00;
+        border: 1px solid #ffcc00;
+        
+        animation: breathe 2s ease-in-out infinite;
+    }
+    
+    @keyframes breathe {
+        0%, 100% { opacity: 0.7; }
+        50% { opacity: 1; }
+    }
+    
+    .iot-status {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-family: monospace;
+        cursor: pointer;
+        z-index: 9999;
+        transition: all 0.3s;
+    }
+    
+    .iot-status:hover {
+        transform: scale(1.05);
+    }
+    
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0,0,0,0);
+        border: 0;
+    }
+</style>
+</head>
+<body>
+<div class="logo-container">
+    <div class="logo">
+        <div class="logo-icon">🎤</div>
+    </div>
+    <div class="welcome-text">VoiceRide</div>
+    <div class="tagline">Voice-Controlled • IoT Connected • Hands-Free</div>
+    <div class="voice-indicator" id="voiceIndicator">
+        🎤 Voice Assistant Ready
+    </div>
+</div>
+
+<div class="sr-only" id="srMessage" aria-live="polite"></div>
+
+<script src="/js/voice-emergency-helper.js"></script>
+<script>
+// ==================== IoT CONFIGURATION ====================
+const IOT_SERVER = 'http://localhost:3000';
+const DEVICE_ID = 'nodemcu_001';
+let iotConnected = false;
+
+// ==================== CHECK IoT STATUS ====================
+async function checkIoTStatus() {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/device/${DEVICE_ID}`);
+        const data = await response.json();
+        iotConnected = data.connected;
+        
+        let statusDiv = document.getElementById('iot-status');
+        if (!statusDiv) {
+            statusDiv = document.createElement('div');
+            statusDiv.id = 'iot-status';
+            document.body.appendChild(statusDiv);
+        }
+        
+        statusDiv.className = 'iot-status';
+        statusDiv.style.background = iotConnected ? '#00C851' : '#ffcc00';
+        statusDiv.style.color = iotConnected ? 'white' : 'black';
+        statusDiv.innerHTML = iotConnected ? '🟢 IoT Hardware Connected' : '🟡 IoT Simulation Mode';
+        statusDiv.onclick = () => window.open('/simulator', '_blank');
+        
+        return data;
+    } catch (error) {
+        iotConnected = false;
+        let statusDiv = document.getElementById('iot-status');
+        if (!statusDiv) {
+            statusDiv = document.createElement('div');
+            statusDiv.id = 'iot-status';
+            document.body.appendChild(statusDiv);
+        }
+        statusDiv.className = 'iot-status';
+        statusDiv.style.background = '#ffcc00';
+        statusDiv.style.color = 'black';
+        statusDiv.innerHTML = '🟡 IoT Simulation Mode';
+        statusDiv.onclick = () => window.open('/simulator', '_blank');
+        return null;
+    }
+}
+
+// ==================== TRIGGER IoT SOS ====================
+async function triggerIoT_SOS(emergencyType) {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/sos`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                deviceId: DEVICE_ID,
+                emergencyType: emergencyType,
+                userId: 'guest',
+                location: { lat: 28.6139, lng: 77.2090 }
+            })
+        });
+        const data = await response.json();
+        console.log("IoT SOS triggered:", data);
+        return data.success;
+    } catch (error) {
+        console.error("IoT SOS failed:", error);
+        return false;
+    }
+}
+
+// ==================== HANDS-FREE WELCOME ====================
+let isListening = false;
+let recognition = null;
+let hasSpoken = false;
+let emergencyRedirecting = false;
+
+function initSpeechRecognition() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        document.getElementById('voiceIndicator').innerHTML = '❌ Voice Not Supported';
+        return false;
+    }
+    
+    recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    
+    recognition.onstart = function() {
+        isListening = true;
+        document.getElementById('voiceIndicator').innerHTML = '🎤 Listening... Say anything to continue';
+        document.getElementById('voiceIndicator').style.animation = 'breathe 0.5s infinite';
+    };
+    
+    recognition.onend = function() {
+        isListening = false;
+        if (!hasSpoken) {
+            document.getElementById('voiceIndicator').innerHTML = '🎤 Click or tap anywhere to start';
+            document.getElementById('voiceIndicator').style.animation = 'breathe 2s infinite';
+        }
+    };
+    
+    recognition.onresult = function(event) {
+        const spoken = event.results[0][0].transcript.toLowerCase().trim();
+        console.log("User said:", spoken);
+        updateScreenReader(`You said: ${spoken}`);
+        
+        if (window.VoiceRideEmergency && VoiceRideEmergency.detectEmergencyPhrase(spoken)) {
+            if (emergencyRedirecting) return;
+            emergencyRedirecting = true;
+            updateScreenReader("Emergency detected!");
+            document.getElementById('voiceIndicator').innerHTML = '🚨 EMERGENCY DETECTED!';
+            if (recognition) { try { recognition.stop(); } catch (e) {} }
+            speak("Emergency detected! Triggering IoT SOS...");
+            triggerIoT_SOS("Voice Emergency on Welcome");
+            setTimeout(() => {
+                window.location.href = "emergency.html";
+            }, 2000);
+            return;
+        }
+        
+        // Any other command - proceed to login
+        if (!hasSpoken) {
+            hasSpoken = true;
+            document.getElementById('voiceIndicator').innerHTML = '✅ Redirecting to login...';
+            speak("Welcome to VoiceRide. Redirecting to login page.", function() {
+                setTimeout(() => {
+                    window.location.href = "login.html";
+                }, 1500);
+            });
+        }
+    };
+    
+    recognition.onerror = function(event) {
+        console.error("Recognition error:", event.error);
+        isListening = false;
+        
+        if (event.error === 'not-allowed') {
+            document.getElementById('voiceIndicator').innerHTML = '❌ Microphone Access Denied';
+        } else {
+            document.getElementById('voiceIndicator').innerHTML = '🎤 Click or tap anywhere to start';
+        }
+    };
+    
+    return true;
+}
+
+function startListening() {
+    if (emergencyRedirecting) return;
+    if (!recognition) {
+        initSpeechRecognition();
+    }
+    
+    if (!isListening && !hasSpoken) {
+        try {
+            recognition.start();
+        } catch(e) {
+            console.log("Error starting:", e);
+            setTimeout(() => startListening(), 1000);
+        }
+    }
+}
+
+function speak(text, callback) {
+    if (!window.speechSynthesis) {
+        if (callback) callback();
+        return;
+    }
+    
+    window.speechSynthesis.cancel();
+    
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "en-US";
+    speech.rate = 0.85;
+    speech.pitch = 1;
+    speech.volume = 1;
+    
+    speech.onend = function() {
+        if (callback) callback();
+    };
+    
+    speech.onerror = function() {
+        if (callback) callback();
+    };
+    
+    window.speechSynthesis.speak(speech);
+}
+
+function updateScreenReader(message) {
+    const srDiv = document.getElementById('srMessage');
+    if (srDiv) {
+        srDiv.innerHTML = message;
+    }
+}
+
+// ==================== INITIALIZE PAGE ====================
+window.onload = function() {
+    // Check IoT status
+    checkIoTStatus();
+    
+    // Initialize voice recognition
+    initSpeechRecognition();
+    
+    // Speak welcome message
+    setTimeout(() => {
+        speak("Welcome to VoiceRide. I am your voice assistant. Say anything to continue or say SOS for emergency.", function() {
+            // Auto-start listening after welcome
+            setTimeout(() => {
+                if (!hasSpoken && !isListening) {
+                    startListening();
+                }
+            }, 1000);
+        });
+    }, 500);
+    
+    // Periodic IoT status check
+    setInterval(checkIoTStatus, 10000);
+};
+
+// Click anywhere to start listening
+document.body.addEventListener('click', function() {
+    if (!hasSpoken && !isListening) {
+        startListening();
+    }
+});
+
+// Clean up on page unload
+window.onbeforeunload = function() {
+    if (recognition) {
+        try {
+            recognition.abort();
+        } catch(e) {}
+    }
+    window.speechSynthesis.cancel();
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./service-worker.js")
+    .then(() => console.log("Service Worker Registered"))
+    .catch(err => console.log("SW error", err));
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceRide - Your Driver with IoT</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+        color: #ffcc00;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    .container {
+        width: 90%;
+        max-width: 500px;
+        margin: 20px auto;
+        background: rgba(0,0,0,0.85);
+        border-radius: 30px;
+        padding: 40px 30px;
+        border: 2px solid rgba(255,204,0,0.3);
+        box-shadow: 0 20px 50px rgba(255,204,0,0.1);
+    }
+    .driver-card {
+        text-align: center;
+        margin-bottom: 30px;
+    }
+    .driver-photo {
+        width: 120px;
+        height: 120px;
+        border-radius: 60px;
+        background: linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%);
+        margin: 0 auto 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 70px;
+        animation: glow 2s infinite;
+    }
+    @keyframes glow {
+        0%, 100% { box-shadow: 0 0 5px #ffcc00; }
+        50% { box-shadow: 0 0 20px #ffcc00; }
+    }
+    .driver-name {
+        font-size: 32px;
+        font-weight: bold;
+        color: #ffcc00;
+        margin-bottom: 5px;
+    }
+    .driver-rating {
+        color: #ffcc00;
+        font-size: 18px;
+        margin-bottom: 20px;
+    }
+    .driver-detail {
+        background: linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%);
+        padding: 15px 20px;
+        border-radius: 15px;
+        margin: 10px 0;
+        display: flex;
+        align-items: center;
+        border-left: 3px solid #ffcc00;
+    }
+    .detail-icon {
+        font-size: 28px;
+        margin-right: 15px;
+    }
+    .detail-content {
+        flex: 1;
+    }
+    .detail-label {
+        font-size: 12px;
+        color: #888;
+        letter-spacing: 1px;
+    }
+    .detail-value {
+        font-size: 18px;
+        font-weight: bold;
+        margin-top: 3px;
+        color: #ffcc00;
+    }
+    .voice-status-card {
+        background: linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%);
+        border-radius: 60px;
+        padding: 20px;
+        margin: 25px 0;
+        text-align: center;
+        transition: all 0.3s ease;
+        animation: breathe 2s ease-in-out infinite;
+    }
+    @keyframes breathe {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 10px #ffcc00; }
+        50% { transform: scale(1.02); box-shadow: 0 0 30px #ffcc00; }
+    }
+    .mic-icon {
+        font-size: 40px;
+        display: inline-block;
+        animation: vibrate 1.5s ease-in-out infinite;
+    }
+    @keyframes vibrate {
+        0%, 100% { transform: scale(1); }
+        25% { transform: scale(1.1); }
+        75% { transform: scale(1.05); }
+    }
+    .status-text {
+        font-size: 20px;
+        font-weight: bold;
+        margin-top: 10px;
+        color: #000;
+    }
+    .instruction-text {
+        font-size: 14px;
+        margin-top: 5px;
+        color: #333;
+    }
+    .emergency-btn {
+        background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+        color: white;
+        border: none;
+        padding: 15px 25px;
+        border-radius: 50px;
+        font-size: 18px;
+        font-weight: bold;
+        width: 100%;
+        margin-top: 15px;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+    .emergency-btn:hover {
+        transform: scale(1.02);
+        box-shadow: 0 0 20px rgba(255,68,68,0.5);
+    }
+    .continue-btn {
+        background: linear-gradient(135deg, #00C851 0%, #00A844 100%);
+        color: white;
+        border: none;
+        padding: 15px 25px;
+        border-radius: 50px;
+        font-size: 18px;
+        font-weight: bold;
+        width: 100%;
+        margin-top: 15px;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: none;
+    }
+    .continue-btn:hover {
+        transform: scale(1.02);
+        box-shadow: 0 0 20px rgba(0,200,81,0.5);
+    }
+    .eta-timer {
+        text-align: center;
+        margin: 15px 0;
+        font-size: 14px;
+        color: #888;
+    }
+    .eta-value {
+        color: #ffcc00;
+        font-size: 24px;
+        font-weight: bold;
+    }
+    .iot-status {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-family: monospace;
+        cursor: pointer;
+        z-index: 9999;
+        transition: all 0.3s;
+    }
+    .iot-status:hover {
+        transform: scale(1.05);
+    }
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0,0,0,0);
+        border: 0;
+    }
+    /* Map Preview */
+    .map-preview {
+        background: #0a0a0a;
+        border-radius: 15px;
+        padding: 15px;
+        margin: 15px 0;
+        text-align: center;
+        border: 1px solid #333;
+    }
+    .map-preview-text {
+        font-size: 12px;
+        color: #888;
+    }
+    .live-track {
+        font-size: 12px;
+        color: #00ff00;
+        margin-top: 8px;
+    }
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="driver-card">
+        <div class="driver-photo" id="driverPhoto">👨‍✈️</div>
+        <div class="driver-name" id="driverName">Ravi Kumar</div>
+        <div class="driver-rating" id="driverRating">⭐⭐⭐⭐⭐ 4.9 ★</div>
+    </div>
+    <div class="driver-detail">
+        <div class="detail-icon">📞</div>
+        <div class="detail-content">
+            <div class="detail-label">MOBILE NUMBER</div>
+            <div class="detail-value" id="driverMobile">+91 98765 43210</div>
+        </div>
+    </div>
+    <div class="driver-detail">
+        <div class="detail-icon">🚗</div>
+        <div class="detail-content">
+            <div class="detail-label">VEHICLE DETAILS</div>
+            <div class="detail-value" id="vehicleDetails">Loading...</div>
+        </div>
+    </div>
+    <div class="driver-detail">
+        <div class="detail-icon">⏱️</div>
+        <div class="detail-content">
+            <div class="detail-label">ARRIVAL TIME</div>
+            <div class="detail-value" id="arrivalTime">3 minutes</div>
+        </div>
+    </div>
+    <div class="map-preview">
+        <div class="map-preview-text">📍 Driver is on the way</div>
+        <div class="live-track" id="liveTrack">🟢 Live tracking active</div>
+        <div class="eta-timer">
+            <span>Driver will arrive in </span>
+            <span class="eta-value" id="etaCountdown">03:00</span>
+        </div>
+    </div>
+    <div class="voice-status-card" id="voiceStatusCard">
+        <div class="mic-icon">🎤</div>
+        <div class="status-text" id="statusText">Driver Assigned</div>
+        <div class="instruction-text" id="instructionText">Say "Emergency" for help or "Continue" to proceed</div>
+    </div>
+    <button class="emergency-btn" id="emergencyBtn" onclick="triggerEmergency()">
+        🚨 EMERGENCY SOS
+    </button>
+    <button class="continue-btn" id="continueBtn" onclick="continueToFeedback()">
+        ✅ CONTINUE TO FEEDBACK
+    </button>
+    <div class="sr-only" id="srMessage" aria-live="polite"></div>
+</div>
+<script src="/js/voice-emergency-helper.js"></script>
+<script>
+// ==================== IoT CONFIGURATION ====================
+const IOT_SERVER = 'http://localhost:3000';
+const DEVICE_ID = 'nodemcu_001';
+let iotConnected = false;
+let currentLocation = { lat: 28.6139, lng: 77.2090 };
+let sosTriggered = false;
+let emergencyRedirecting = false;
+// Get data from previous pages
+const selectedRide = localStorage.getItem('selectedRide') || 'Car';
+const destination = localStorage.getItem('destination') || 'your destination';
+const username = localStorage.getItem('username') || 'Guest';
+// Set vehicle details based on ride type
+let vehicleDetails = "";
+let driverName = "";
+let driverMobile = "";
+let driverPhoto = "";
+if (selectedRide === 'Car') {
+    vehicleDetails = "Toyota Innova • TN 05 AB 1234 • White";
+    driverName = "Ravi Kumar";
+    driverMobile = "+91 98765 43210";
+    driverPhoto = "👨‍✈️";
+} else if (selectedRide === 'Auto') {
+    vehicleDetails = "Bajaj Auto • TN 05 CD 5678 • Yellow";
+    driverName = "Suresh Yadav";
+    driverMobile = "+91 87654 32109";
+    driverPhoto = "🛺";
+} else {
+    vehicleDetails = "Honda Activa • TN 05 EF 9012 • Black";
+    driverName = "Rajesh Singh";
+    driverMobile = "+91 76543 21098";
+    driverPhoto = "🏍️";
+}
+document.getElementById('driverName').innerHTML = driverName;
+document.getElementById('driverMobile').innerHTML = driverMobile;
+document.getElementById('vehicleDetails').innerHTML = vehicleDetails;
+document.getElementById('driverPhoto').innerHTML = driverPhoto;
+// ETA Countdown Timer
+let etaSeconds = 180; // 3 minutes
+let timerInterval = null;
+function startETATimer() {
+    timerInterval = setInterval(() => {
+        if (etaSeconds > 0) {
+            etaSeconds--;
+            const minutes = Math.floor(etaSeconds / 60);
+            const seconds = etaSeconds % 60;
+            document.getElementById('etaCountdown').innerHTML = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            document.getElementById('arrivalTime').innerHTML = `${minutes} minute${minutes !== 1 ? 's' : ''} ${seconds} second${seconds !== 1 ? 's' : ''}`;
+        } else {
+            clearInterval(timerInterval);
+            document.getElementById('etaCountdown').innerHTML = "00:00";
+            document.getElementById('arrivalTime').innerHTML = "Arriving now!";
+            document.getElementById('liveTrack').innerHTML = "🟢 Driver has arrived!";
+            speak("Your driver has arrived. Please proceed to continue to feedback.");
+            document.getElementById('continueBtn').style.display = 'block';
+        }
+    }, 1000);
+}
+// ==================== CHECK IoT STATUS ====================
+async function checkIoTStatus() {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/device/${DEVICE_ID}`);
+        const data = await response.json();
+        iotConnected = data.connected;
+        if (data.gps) currentLocation = data.gps;
+        let statusDiv = document.getElementById('iot-status');
+        if (!statusDiv) {
+            statusDiv = document.createElement('div');
+            statusDiv.id = 'iot-status';
+            document.body.appendChild(statusDiv);
+        }
+        statusDiv.className = 'iot-status';
+        statusDiv.style.background = iotConnected ? '#00C851' : '#ffcc00';
+        statusDiv.style.color = iotConnected ? 'white' : 'black';
+        statusDiv.innerHTML = iotConnected ? '🟢 IoT Hardware Connected' : '🟡 IoT Simulation Mode';
+        statusDiv.onclick = () => window.open('/simulator', '_blank');
+        return data;
+    } catch (error) {
+        iotConnected = false;
+        return null;
+    }
+}
+// ==================== TRIGGER IoT SOS ====================
+async function triggerIoT_SOS(emergencyType) {
+    try {
+        const response = await fetch(`${IOT_SERVER}/api/sos`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                deviceId: DEVICE_ID,
+                emergencyType: emergencyType,
+                userId: username,
+                location: currentLocation,
+                rideDetails: {
+                    ride: selectedRide,
+                    destination: destination,
+                    driver: driverName
+                }
+            })
+        });
+        const data = await response.json();
+        console.log("IoT SOS triggered:", data);
+        return data.success;
+    } catch (error) {
+        console.error("IoT SOS failed:", error);
+        return false;
+    }
+}
+// ==================== VOICE RECOGNITION ====================
+let isListening = false;
+let recognition = null;
+function initSpeechRecognition() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        updateUI('error', '❌ Voice Not Supported', 'Please use Chrome browser');
+        return false;
+    }
+    recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.onstart = function() {
+        isListening = true;
+        updateUI('listening', '🎤 Listening...', 'Say Emergency or Continue');
+    };
+    recognition.onend = function() {
+        isListening = false;
+        setTimeout(() => {
+            if (!sosTriggered && !isListening && !emergencyRedirecting) {
+                startListening();
+            }
+        }, 2000);
+    };
+    recognition.onresult = function(event) {
+        const spoken = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+        console.log("User said:", spoken);
+        updateScreenReader(`You said: ${spoken}`);   
+        if (window.VoiceRideEmergency && VoiceRideEmergency.detectEmergencyPhrase(spoken)) {
+            if (!emergencyRedirecting) {
+                emergencyRedirecting = true;
+                triggerEmergency();
+            }
+        } 
+        else if (spoken.includes("continue") || spoken.includes("ok") || spoken.includes("thank you") || spoken.includes("proceed") || spoken.includes("next")) {
+            continueToFeedback();
+        }
+        else if (spoken.includes("driver") || spoken.includes("where") || spoken.includes("location")) {
+            announceDriverDetails();
+        }
+        else if (spoken.includes("time") || spoken.includes("arrival")) {
+            const minutes = Math.floor(etaSeconds / 60);
+            speak(`Driver will arrive in approximately ${minutes} minutes.`);
+        }
+        else {
+            // If not recognized, just announce again
+            speak("Say Emergency for help, or Continue to proceed to feedback.");
+        }
+    };
+    recognition.onerror = function(event) {
+        console.error("Recognition error:", event.error);
+        isListening = false;
+        setTimeout(() => {
+            if (!sosTriggered && !isListening && !emergencyRedirecting) {
+                startListening();
+            }
+        }, 3000);
+    };
+    return true;
+}
+function startListening() {
+    if (!recognition) {
+        initSpeechRecognition();
+    }
+    if (!isListening && !sosTriggered) {
+        try {
+            recognition.start();
+        } catch(e) {
+            console.log("Error starting recognition:", e);
+            setTimeout(() => startListening(), 2000);
+        }
+    }
+}
+function announceDriverDetails() {
+    const etaMinutes = Math.floor(etaSeconds / 60);
+    const msg = `Your driver is ${driverName}. Mobile number ${driverMobile}. Vehicle ${vehicleDetails}. Arrival in approximately ${etaMinutes} minutes. Say Emergency for help, or Continue to proceed to feedback.`;
+    speak(msg);
+}
+function triggerEmergency() {
+    if (sosTriggered) return;
+    sosTriggered = true;
+    updateScreenReader("Emergency triggered!");
+    // Stop listening temporarily
+    if (recognition && isListening) {
+        recognition.stop();
+    }
+    updateUI('emergency', '🚨 EMERGENCY', 'Sending SOS to IoT device...');
+    speak("Emergency detected! Triggering IoT SOS. Your location is being shared with emergency contacts.", async function() {
+        // Trigger IoT hardware (buzzer + SMS)
+        const success = await triggerIoT_SOS("Driver Page Emergency");
+        if (success) {
+            updateUI('emergency', '🚨 SOS SENT', 'Emergency contacts notified');
+            speak("SOS sent successfully. Redirecting to emergency page.");
+        } else {
+            updateUI('emergency', '🚨 EMERGENCY', 'Redirecting to emergency page');
+            speak("Redirecting to emergency page.");
+        }
+        setTimeout(() => {
+            window.location.href = "emergency.html";
+        }, 2000);
+    });
+    // Flash red background
+    document.body.style.animation = 'pulse-red 0.5s infinite';
+}
+function continueToFeedback() {
+    if (sosTriggered) return;
+    updateScreenReader("Continuing to feedback");
+    // Stop listening
+    if (recognition && isListening) {
+        recognition.stop();
+    }
+    if (timerInterval) {
+        clearInterval(timerInterval);
+    }
+    updateUI('success', '✅ Thank You!', 'Redirecting to feedback page');
+    speak(`Thank you for riding with VoiceRide. We hope you enjoyed your ${selectedRide} ride to ${destination}. Redirecting to feedback page.`, function() {
+        setTimeout(() => {
+            window.location.href = "feedback.html";
+        }, 2000);
+    });
+}
+function speak(text, callback) {
+    if (!window.speechSynthesis) {
+        if (callback) callback();
+        return;
+    }
+    window.speechSynthesis.cancel();
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "en-US";
+    speech.rate = 0.85;
+    speech.pitch = 1;
+    speech.volume = 1;
+    speech.onend = function() {
+        if (callback) callback();
+    };
+    speech.onerror = function() {
+        if (callback) callback();
+    };
+    window.speechSynthesis.speak(speech);
+}
+function updateUI(state, status, instruction) {
+    const statusEl = document.getElementById('statusText');
+    const instructionEl = document.getElementById('instructionText');
+    const card = document.getElementById('voiceStatusCard');
+    const emergencyBtn = document.getElementById('emergencyBtn');
+    const continueBtn = document.getElementById('continueBtn');
+    if (statusEl) statusEl.innerHTML = status;
+    if (instructionEl) instructionEl.innerHTML = instruction;
+    if (state === 'listening') {
+        card.style.animation = 'breathe 0.8s ease-in-out infinite';
+    } else if (state === 'success') {
+        card.style.background = 'linear-gradient(135deg, #00C851 0%, #00A844 100%)';
+        card.style.animation = 'none';
+        continueBtn.style.display = 'block';
+        emergencyBtn.style.display = 'none';
+    } else if (state === 'emergency') {
+        card.style.background = 'linear-gradient(135deg, #ff4444 0%, #cc0000 100%)';
+        card.style.animation = 'breathe 0.5s infinite';
+        emergencyBtn.style.background = 'linear-gradient(135deg, #ff8888 0%, #ff4444 100%)';
+    } else if (state === 'error') {
+        card.style.background = 'linear-gradient(135deg, #ff4444 0%, #cc0000 100%)';
+        setTimeout(() => {
+            if (!sosTriggered) {
+                card.style.background = 'linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%)';
+                card.style.animation = 'breathe 2s ease-in-out infinite';
+            }
+        }, 1500);
+    } else {
+        card.style.background = 'linear-gradient(135deg, #ffcc00 0%, #ffaa00 100%)';
+    }
+}
+function updateScreenReader(message) {
+    const srDiv = document.getElementById('srMessage');
+    if (srDiv) {
+        srDiv.innerHTML = message;
+    }
+}
+// ==================== INITIALIZE PAGE ====================
+window.onload = function() {
+    // Check IoT status
+    checkIoTStatus();
+    // Initialize voice recognition
+    initSpeechRecognition();
+    
+    // Start ETA timer
+    startETATimer();
+    // Announce driver details
+    setTimeout(() => {
+        announceDriverDetails();
+        setTimeout(() => {
+            startListening();
+        }, 2000);
+    }, 1000);
+    // Periodic IoT status check
+    setInterval(checkIoTStatus, 10000);
+    // Auto-show continue button after arrival (already handled by timer)
+};
+// Clean up on page unload
+window.onbeforeunload = function() {
+    if (recognition) {
+        try {
+            recognition.abort();
+        } catch(e) {}
+    }
+    if (timerInterval) {
+        clearInterval(timerInterval);
+    }
+    window.speechSynthesis.cancel();
+};
+// Add CSS animation for emergency
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes pulse-red {
+        0%, 100% { background: #000000; }        50% { background: #330000; }
+    }
+`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>

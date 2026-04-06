@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Device Simulator - VoiceRide</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #000;
+            color: #7CFC00;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #ffcc00;
+        }
+        h1 {
+            text-align: center;
+            color: #ffcc00;
+            border-bottom: 2px solid #ffcc00;
+            padding-bottom: 10px;
+        }
+        .device-status {
+            background: #333;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .led {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        .led.green { background: #00ff00; box-shadow: 0 0 10px #00ff00; }
+        .led.red { background: #ff0000; box-shadow: 0 0 10px #ff0000; }
+        .led.yellow { background: #ffff00; box-shadow: 0 0 10px #ffff00; }
+        
+        .gps-box {
+            background: #222;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-family: monospace;
+            font-size: 16px;
+        }
+        
+        .button {
+            background: #ffcc00;
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+        .button:hover {
+            background: #ffd700;
+            transform: scale(1.05);
+        }
+        .button.danger {
+            background: #ff4444;
+            color: white;
+        }
+        .button.success {
+            background: #00C851;
+            color: white;
+        }
+        
+        .sms-log {
+            background: #000;
+            border: 1px solid #ffcc00;
+            padding: 10px;
+            height: 150px;
+            overflow-y: scroll;
+            font-family: monospace;
+            font-size: 12px;
+            margin: 10px 0;
+        }
+        
+        .sms-entry {
+            border-bottom: 1px solid #333;
+            padding: 5px;
+            color: #0f0;
+        }
+        
+        .control-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .map-placeholder {
+            background: #222;
+            height: 200px;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            margin: 20px 0;
+            border: 1px solid #ffcc00;
+        }
+        
+        .map-grid {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(#333 1px, transparent 1px),
+                linear-gradient(90deg, #333 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+        
+        .location-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #ffcc00;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255,204,0,0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(255,204,0,0); }
+            100% { box-shadow: 0 0 0 0 rgba(255,204,0,0); }
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            background: #333;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        
+        .badge {
+            background: #ffcc00;
+            color: #000;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 IoT Device Simulator</h1>
+        <h3 style="text-align: center; color: #ffcc00;">VoiceRide Hardware Simulator</h3>
+        <p style="text-align: center; color: #888; font-size: 14px; margin-bottom: 15px;">
+            🎤 Hands-free: say <strong>help</strong>, <strong>emergency</strong>, or <strong>SOS</strong> to open the emergency page (mic permission required).
+        </p>
+        
+        <!-- Device Status -->
+        <div class="device-status">
+            <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                <span class="led green" id="wifiLed"></span>
+                <span>WiFi Connected</span>
+            </div>
+            <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                <span class="led green" id="gpsLed"></span>
+                <span>GPS Fixed</span>
+            </div>
+            <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                <span class="led green" id="gsmLed"></span>
+                <span>GSM Ready</span>
+            </div>
+            <div style="display: flex; align-items: center;">
+                <span class="led" id="buzzerLed" style="background: #555;"></span>
+                <span>Buzzer <span id="buzzerStatus">OFF</span></span>
+            </div>
+        </div>
+        
+        <!-- Device Info -->
+        <div class="stats">
+            <span>Device ID: <strong>nodemcu_001</strong></span>
+            <span class="badge" id="connectionStatus">Connected to Server</span>
+        </div>
+        
+        <!-- GPS Simulation -->
+        <div class="gps-box">
+            <strong>📍 Current GPS Location</strong>
+            <div style="font-size: 20px; margin: 10px 0;" id="gpsCoordinates">
+                Latitude: 28.6139° N<br>
+                Longitude: 77.2090° E
+            </div>
+            <div style="font-size: 14px; color: #888;">
+                Last Update: <span id="gpsTime">Just now</span>
+            </div>
+        </div>
+        
+        <!-- Map Simulation -->
+        <div class="map-placeholder" id="mapContainer">
+            <div class="map-grid"></div>
+            <div class="location-marker" id="locationMarker" style="left: 50%; top: 50%;"></div>
+        </div>
+        
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <button class="button" onclick="moveGPS('north')">⬆️ Move North</button>
+            <button class="button" onclick="moveGPS('south')">⬇️ Move South</button>
+            <button class="button" onclick="moveGPS('east')">➡️ Move East</button>
+            <button class="button" onclick="moveGPS('west')">⬅️ Move West</button>
+            <button class="button success" onclick="randomGPS()">🎲 Random Location</button>
+            <button class="button" onclick="simulateGPSError()">⚠️ GPS Lost</button>
+        </div>
+        
+        <!-- SOS Controls -->
+        <div style="margin: 20px 0;">
+            <button class="button danger" onclick="triggerSOS()" style="width: 100%; padding: 15px;">
+                🚨 SIMULATE SOS TRIGGER
+            </button>
+        </div>
+        
+        <!-- SMS Log -->
+        <h3>📱 GSM SMS Log</h3>
+        <div class="sms-log" id="smsLog">
+            <div class="sms-entry">[GSM] Module initialized</div>
+            <div class="sms-entry">[GSM] Network registered</div>
+        </div>
+        
+        <!-- Hardware Status -->
+        <div style="margin-top: 20px; font-size: 12px; color: #888;">
+            <span>🔄 WebSocket: <span id="wsStatus">Connected</span></span>
+            <span style="float: right;">Battery: 🔋🔋🔋🔋 98%</span>
+        </div>
+    </div>
+
+    <script>
+        // Simulated IoT Device State
+        const deviceId = 'nodemcu_001';
+        let gps = {
+            lat: 28.6139,
+            lng: 77.2090
+        };
+        window.getSimulatorGPS = function () {
+            return { lat: gps.lat, lng: gps.lng };
+        };
+        
+        let smsLog = [
+            '[GSM] Module initialized',
+            '[GSM] Network registered',
+            '[GSM] Ready to send SMS'
+        ];
+        
+        let wsConnected = true;
+        let buzzerActive = false;
+        
+        // WebSocket Connection (Simulated)
+        class SimulatedWebSocket {
+            constructor() {
+                this.connected = true;
+                this.updateStatus();
+            }
+            
+            send(data) {
+                console.log('📤 Sending to server:', data);
+                
+                // Simulate server response for SOS
+                if (data.includes('sos')) {
+                    setTimeout(() => {
+                        this.receiveMessage({
+                            type: 'sos_ack',
+                            message: 'Emergency services notified'
+                        });
+                    }, 1000);
+                }
+                
+                // Log to SMS if it's an SOS
+                if (data.includes('sos_sent')) {
+                    addSMSLog('📱 SOS alert sent to emergency contacts');
+                }
+            }
+            
+            receiveMessage(msg) {
+                console.log('📥 Received from server:', msg);
+                
+                if (msg.type === 'sos_ack') {
+                    activateBuzzer();
+                    addSMSLog('🚨 SERVER: ' + msg.message);
+                    
+                    // Auto deactivate buzzer after 3 seconds in simulation
+                    setTimeout(deactivateBuzzer, 3000);
+                }
+            }
+            
+            updateStatus() {
+                document.getElementById('wsStatus').innerText = this.connected ? 'Connected' : 'Disconnected';
+            }
+        }
+        
+        const ws = new SimulatedWebSocket();
+        
+        // Update GPS Display
+        function updateGPSDisplay() {
+            document.getElementById('gpsCoordinates').innerHTML = 
+                `Latitude: ${gps.lat.toFixed(4)}° N<br>Longitude: ${gps.lng.toFixed(4)}° E`;
+            
+            document.getElementById('gpsTime').innerText = 'Just now';
+            
+            // Update map marker
+            const marker = document.getElementById('locationMarker');
+            const map = document.getElementById('mapContainer');
+            
+            // Convert lat/lng to percentage (simplified for India)
+            const latPercent = ((gps.lat - 8.0) / (37.0 - 8.0)) * 100;
+            const lngPercent = ((gps.lng - 68.0) / (97.0 - 68.0)) * 100;
+            
+            marker.style.left = Math.min(90, Math.max(10, lngPercent)) + '%';
+            marker.style.top = Math.min(90, Math.max(10, 100 - latPercent)) + '%';
+            
+            // Send GPS update to server
+            ws.send(JSON.stringify({
+                type: 'gps_update',
+                deviceId: deviceId,
+                latitude: gps.lat,
+                longitude: gps.lng,
+                timestamp: Date.now()
+            }));
+        }
+        
+        // Movement functions
+        function moveGPS(direction) {
+            const step = 0.01;
+            switch(direction) {
+                case 'north': gps.lat += step; break;
+                case 'south': gps.lat -= step; break;
+                case 'east': gps.lng += step; break;
+                case 'west': gps.lng -= step; break;
+            }
+            updateGPSDisplay();
+            addSMSLog(`📍 GPS moved ${direction}`);
+        }
+        
+        function randomGPS() {
+            gps.lat = 8.0 + Math.random() * 29.0;  // India range
+            gps.lng = 68.0 + Math.random() * 29.0;
+            updateGPSDisplay();
+            addSMSLog('📍 Random location generated');
+        }
+        
+        function simulateGPSError() {
+            document.getElementById('gpsLed').className = 'led red';
+            addSMSLog('⚠️ GPS signal lost');
+            setTimeout(() => {
+                document.getElementById('gpsLed').className = 'led green';
+                addSMSLog('✅ GPS signal recovered');
+            }, 3000);
+        }
+        
+        // SOS Functions
+        function triggerSOS() {
+            addSMSLog('🚨🚨🚨 SOS TRIGGERED BY USER 🚨🚨🚨');
+            
+            // Get current location
+            const location = `Lat: ${gps.lat.toFixed(6)}, Lng: ${gps.lng.toFixed(6)}`;
+            const mapsUrl = `https://maps.google.com/?q=${gps.lat},${gps.lng}`;
+            
+            // Simulate sending SMS to emergency contacts
+            const contacts = ['Mom (+91********10)', 'Dad (+91********90)', 'Police (100)'];
+            
+            contacts.forEach(contact => {
+                addSMSLog(`📱 SMS sent to ${contact}:`);
+                addSMSLog(`   "EMERGENCY! Location: ${location}"`);
+                addSMSLog(`   "Google Maps: ${mapsUrl}"`);
+            });
+            
+            // Send to server
+            ws.send(JSON.stringify({
+                type: 'sos_sent',
+                deviceId: deviceId,
+                location: { lat: gps.lat, lng: gps.lng },
+                timestamp: Date.now()
+            }));
+            
+            // Activate buzzer
+            activateBuzzer();
+            
+            // Show notification
+            document.getElementById('connectionStatus').innerText = '🚨 SOS ACTIVE';
+            document.getElementById('connectionStatus').style.background = '#ff4444';
+            
+            // Auto-reset after 5 seconds
+            setTimeout(() => {
+                deactivateBuzzer();
+                document.getElementById('connectionStatus').innerText = 'Connected to Server';
+                document.getElementById('connectionStatus').style.background = '#ffcc00';
+            }, 5000);
+        }
+        
+        function activateBuzzer() {
+            buzzerActive = true;
+            document.getElementById('buzzerLed').className = 'led red';
+            document.getElementById('buzzerStatus').innerText = 'ON 🔔';
+            addSMSLog('🔔 Buzzer activated');
+        }
+        
+        function deactivateBuzzer() {
+            buzzerActive = false;
+            document.getElementById('buzzerLed').className = 'led';
+            document.getElementById('buzzerLed').style.background = '#555';
+            document.getElementById('buzzerStatus').innerText = 'OFF';
+            addSMSLog('🔕 Buzzer deactivated');
+        }
+        function addSMSLog(message) {
+            smsLog.push(`[${new Date().toLocaleTimeString()}] ${message}`);
+            if (smsLog.length > 10) smsLog.shift();
+            
+            const logDiv = document.getElementById('smsLog');
+            logDiv.innerHTML = smsLog.map(msg => `<div class="sms-entry">${msg}</div>`).join('');
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        // Simulate periodic GPS updates
+        setInterval(() => {
+            // Small random movement to simulate real GPS
+            gps.lat += (Math.random() - 0.5) * 0.002;
+            gps.lng += (Math.random() - 0.5) * 0.002;
+            updateGPSDisplay();
+        }, 10000);    
+        // Initialize
+        updateGPSDisplay();
+        // Simulate GSM connection
+        setInterval(() => {
+            addSMSLog('📡 Heartbeat: Device operational');
+        }, 30000);
+    </script>
+    <script src="/js/voice-emergency-helper.js"></script>
+    <script>
+        (function () {
+            var recognition = null;
+            var busy = false;
+            function speakLine(text, done) {
+                if (!window.speechSynthesis) {
+                    if (done) done();
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                var u = new SpeechSynthesisUtterance(text);
+                u.lang = 'en-IN';
+                u.onend = function () { if (done) done(); };
+                u.onerror = function () { if (done) done(); };
+                window.speechSynthesis.speak(u);
+            }
+            function triggerSimulatorSOS() {
+                var loc = window.getSimulatorGPS ? window.getSimulatorGPS() : { lat: 28.6139, lng: 77.2090 };
+                try {
+                    fetch('http://localhost:3000/api/sos', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            deviceId: 'nodemcu_001',
+                            emergencyType: 'Voice Emergency on Simulator',
+                            userId: localStorage.getItem('username') || 'user',
+                            location: loc
+                        })
+                    }).catch(function () {});
+                } catch (e) {}
+            }
+            function startVoiceWatch() {
+                var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SR) return;
+                recognition = new SR();
+                recognition.lang = 'en-IN';
+                recognition.continuous = true;
+                recognition.interimResults = false;
+                recognition.onresult = function (e) {
+                    var t = '';
+                    for (var i = e.resultIndex; i < e.results.length; i++) {
+                        t += e.results[i][0].transcript;
+                    }
+                    t = t.trim();
+                    if (!t || busy) return;
+                    if (window.VoiceRideEmergency && VoiceRideEmergency.detectEmergencyPhrase(t)) {
+                        busy = true;
+                        try { recognition.stop(); } catch (err) {}
+                        triggerSimulatorSOS();
+                        addSMSLog('🎤 Voice: emergency phrase detected — opening emergency page');
+                        speakLine('Emergency detected. Opening emergency page.', function () {
+                            window.location.href = '/emergency.html';
+                        });
+                    }
+                };
+                recognition.onerror = function () {
+                    setTimeout(function () {
+                        if (!busy) tryStart();
+                    }, 600);
+                };
+                recognition.onend = function () {
+                    if (!busy) setTimeout(tryStart, 400);
+                };
+                function tryStart() {
+                    if (busy || !recognition) return;
+                    try {
+                        recognition.start();
+                    } catch (err) {
+                        setTimeout(tryStart, 500);
+                    }
+                }
+                tryStart();
+            }
+            window.addEventListener('load', function () {
+                setTimeout(startVoiceWatch, 600);
+            });
+        })();
+    </script>
+</body>
+</html>
