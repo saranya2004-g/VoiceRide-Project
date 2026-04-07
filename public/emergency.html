@@ -1,9 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VoiceRide - Emergency with IoT</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emergency Mode - VoiceRide IoT</title>
+
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -105,6 +107,7 @@ const IOT_SERVER = 'http://localhost:3000';
 const DEVICE_ID = 'nodemcu_001';
 let currentLocation = { lat: 28.6139, lng: 77.2090 };
 let iotConnected = false;
+let redirectedToSimulator = false;
 async function checkIoTStatus() {
     try {
         const response = await fetch(`${IOT_SERVER}/api/device/${DEVICE_ID}`);
@@ -182,12 +185,24 @@ async function callEmergency(contact) {
         speak('SOS logged. Notifying ' + contact + '.');
     }
     setTimeout(function () {
-        document.getElementById('statusText').innerHTML = '🚨 EMERGENCY MODE';
-        speak('If the emergency continues, use the buttons or call emergency services directly.', function () {
-            voiceCooldown = false;
-            startEmergencyListening();
-        });
-    }, 3500);
+    document.getElementById('statusText').innerHTML = '🚨 EMERGENCY MODE';
+
+    speak('Emergency detected. Redirecting to simulator.', function () {
+        
+        // 🔥 REDIRECT ONLY ONCE
+        if (!redirectedToSimulator) {
+            redirectedToSimulator = true;
+
+            setTimeout(() => {
+                window.location.href = "simulator.html";
+            }, 2000);
+        }
+
+        voiceCooldown = false;
+        startEmergencyListening();
+    });
+
+}, 3500);
 }
 
 function initVoiceEmergency() {

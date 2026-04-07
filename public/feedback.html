@@ -305,7 +305,7 @@ let step = 0; // 0=feedback, 1=rating, 2=confirm
 let isListening = false;
 let recognition = null;
 let isProcessing = false;
-
+let emergencyRedirecting = false;
 // ==================== CHECK IoT STATUS ====================
 async function checkIoTStatus() {
     try {
@@ -333,7 +333,19 @@ async function checkIoTStatus() {
         return null;
     }
 }
+function startVoice() {
+    console.log("User clicked start");
 
+    // Initialize recognition
+    initSpeechRecognition();
+
+    // Speak first
+    speak("Voice system activated. Please tell your feedback.", () => {
+        setTimeout(() => {
+            startListening();
+        }, 500);
+    });
+}
 // ==================== TRIGGER IoT SOS ====================
 async function triggerIoT_SOS(emergencyType) {
     try {
@@ -359,6 +371,7 @@ async function triggerIoT_SOS(emergencyType) {
 
 // ==================== HANDS-FREE VOICE FEEDBACK ====================
 function initSpeechRecognition() {
+   
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
         updateUI('error', '❌ Voice Not Supported', 'Please use Chrome browser');
         return false;
@@ -523,27 +536,15 @@ function askForConfirmation() {
 }
 
 function startListening() {
-    if (emergencyRedirecting) return;
     if (!recognition) {
         initSpeechRecognition();
     }
-    
-    if (step === 2 && selectedFeedback && selectedRating) {
-        // Already have feedback and rating, just waiting for submit
-        if (!isListening) {
-            try { recognition.start(); }
-            catch(e) { setTimeout(startListening, 1000); }
-        }
-        return;
-    }
-    
-    if (!isListening && !isProcessing) {
-        try {
-            recognition.start();
-        } catch(e) {
-            console.log("Error starting:", e);
-            setTimeout(() => startListening(), 1000);
-        }
+
+    try {
+        recognition.start();
+        console.log("Mic started ✅");
+    } catch (e) {
+        console.log("Mic error:", e);
     }
 }
 
@@ -742,7 +743,17 @@ window.onload = function() {
     
     // Clear previous feedback from display
     document.getElementById('feedbackDisplay').innerHTML = '<span class="placeholder">Waiting for your feedback...</span>';
-    
+    // 🔥 START VOICE FLOW
+    setTimeout(() => {
+        askForFeedback();
+    }, 500);
+
+    // 🔥 FORCE MIC START (IMPORTANT)
+    setTimeout(() => {
+        startListening();
+    }, 2000);
+
+    setInterval(checkIoTStatus, 10000);
     // Start the voice flow
     setTimeout(() => {
         if (!selectedFeedback && !selectedRating) {
@@ -761,6 +772,7 @@ window.onbeforeunload = function() {
             recognition.abort();
         } catch(e) {}
     }
+    
     window.speechSynthesis.cancel();
 };
 </script>

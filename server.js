@@ -25,25 +25,24 @@ db.connect(err => {
 });
 
 // ✅ TEST API
+const path = require("path");
+
+app.use(express.static(path.join(__dirname, "public")));
+
 app.get("/", (req, res) => {
-  res.send("Backend Running 🚀");
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
 // ✅ SAVE BOOKING
-app.post("/book", (req, res) => {
-  const { pickup, destination } = req.body;
 
-  const sql = "INSERT INTO rides (pickup, destination) VALUES (?, ?)";
+app.use(express.json());
 
-  db.query(sql, [pickup, destination], (err, result) => {
-    if (err) {
-      res.send(err);
-    } else {
-      res.send("Booking Saved ✅");
-    }
-  });
+app.post("/login", (req, res) => {
+  const { email, password } = req.body;
+
+  // Example response
+  res.json({ message: "Login successful" });
 });
-
 // ✅ GET BOOKINGS
 app.get("/rides", (req, res) => {
   db.query("SELECT * FROM rides", (err, result) => {
@@ -54,7 +53,18 @@ app.get("/rides", (req, res) => {
     }
   });
 });
+app.use(express.json()); // make sure this is present
 
+app.post("/book", (req, res) => {
+  const { pickup, destination } = req.body;
+
+  console.log("Booking received:", pickup, destination);
+
+  // 👉 OPTIONAL: insert into MySQL
+  db.query("INSERT INTO bookings (pickup, destination) VALUES (?, ?)", [pickup, destination]);
+
+  res.send("Ride booked successfully 🚗");
+});
 app.listen(5000, () => {
   console.log("Server running on port 5000 🔥");
 });

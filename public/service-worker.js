@@ -7,7 +7,8 @@ const urlsToCache = [
   "./destination.html",
   "./emergency.html",
   "./payment.html",
-  "./feedback.html"
+  "./feedback.html",
+  "./simulator.html",
 ];
 
 self.addEventListener("install", (event) => {

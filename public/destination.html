@@ -471,55 +471,7 @@ function bookRide(pickup, destination) {
   })
   .catch(err => console.log(err));
 };
-recognition.lang = "en-US";
 
-// 🎤 Start listening
-function startVoice() {
-  recognition.start();
-}
-
-// 🎯 When user speaks
-recognition.onresult = function(event) {
-  const speech = event.results[0][0].transcript.toLowerCase();
-
-  console.log("User said:", speech);
-
-  // 🚨 CHECK EMERGENCY
-  if (VoiceRideEmergency.detectEmergencyPhrase(speech)) {
-    alert("🚨 Emergency detected!");
-
-    // 👉 Go to emergency page
-    window.location.href = "emergency.html";
-    return;
-  }
-
-  // ✅ NORMAL BOOKING
-  alert("Destination: " + speech);
-
-  // 🔥 SAVE TO DATABASE
-  bookRide("Egmore", speech);
-};
-
-// 🚗 API CALL
-function bookRide(pickup, destination) {
-  fetch("http://localhost:5000/book", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      pickup: pickup,
-      destination: destination
-    })
-  })
-  .then(res => res.text())
-  .then(data => {
-    alert(data);
-
-    // 👉 Move to booking page
-    window.location.href = "booking.html";
-  });
-}
 
 </script>
 </body>
